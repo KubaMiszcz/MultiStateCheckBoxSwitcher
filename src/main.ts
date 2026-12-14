@@ -7,6 +7,7 @@ const primary = [" ", "/", "x"];
 
 export default class MultiStateCheckBoxSwitcherPlugin extends Plugin {
     settings: MultiStateCheckBoxSwitcherSettings;
+    private colorStyle?: HTMLStyleElement;
 
     async onload() {
         await this.loadSettings();
@@ -38,6 +39,24 @@ export default class MultiStateCheckBoxSwitcherPlugin extends Plugin {
             editorCallback: editor => this.toggle(editor, "all", -1),
         });
         this.registerDomEvent(document, "click", event => this.handleCheckboxClick(event), true);
+        this.refreshColors();
+    }
+
+    onunload() {
+        this.colorStyle?.remove();
+    }
+
+    private refreshColors() {
+        const css = this.settings.AdditionalStates.filter(s => s.isEnabled && s.value.length === 1 && s.value !== " " && /^#[0-9a-f]{6}$/i.test(s.color || "")).map(s => {
+            const escaped = "\\" + s.value.charCodeAt(0).toString(16) + " ";
+            return `.markdown-preview-view li.task-list-item[data-task="${escaped}"] > input.task-list-item-checkbox, .markdown-source-view .HyperMD-task-line[data-task="${escaped}"] input.task-list-item-checkbox { background-color: ${s.color} !important; border-color: ${s.color} !important; }`;
+        }).join("\n");
+        if (!css) { this.colorStyle?.remove(); this.colorStyle = undefined; return; }
+        if (!this.colorStyle) {
+            this.colorStyle = document.createElement("style");
+            document.head.appendChild(this.colorStyle);
+        }
+        this.colorStyle.textContent = css;
     }
 
     private nextState(state: string, mode: Mode, direction = 1): string {
@@ -107,6 +126,7 @@ export default class MultiStateCheckBoxSwitcherPlugin extends Plugin {
         this.settings.AdditionalStates.forEach(s => {
             if (s.isEnabled && s.value?.trim().length < 1) s.value = " ";
             if (s.value?.length > 1) s.value = s.value[0];
+            if (s.color && !/^#[0-9a-f]{6}$/i.test(s.color)) delete s.color;
         });
     }
 
@@ -119,5 +139,6 @@ export default class MultiStateCheckBoxSwitcherPlugin extends Plugin {
     async saveSettings() {
         this.validateSettings();
         await this.saveData(this.settings);
+        this.refreshColors();
     }
 }
