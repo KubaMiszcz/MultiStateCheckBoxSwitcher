@@ -4,6 +4,7 @@ import MultiStateCheckBoxSwitcherPlugin from "./main";
 export interface IStateItem {
     value: string;
     isEnabled: boolean;
+    color?: string;
 }
 
 export interface MultiStateCheckBoxSwitcherSettings {
@@ -48,45 +49,23 @@ export class SettingTab extends PluginSettingTab {
         await this.plugin.saveSettings();
     }
 
+    async moveState(index: number, direction: -1 | 1): Promise<void> {
+        const states = this.plugin.settings.AdditionalStates;
+        const destination = index + direction;
+        if (index < 0 || index >= states.length || destination < 0 || destination >= states.length) return;
+        [states[index], states[destination]] = [states[destination], states[index]];
+        await this.plugin.saveSettings();
+    }
+
     display(): void {
         const { containerEl } = this;
 
         containerEl.empty();
-        const fragment = document.createDocumentFragment();
-		// containerEl.createEl('h1', { text: 'Multi State CheckBox Switcher' });
-
-		const descriptionEl = containerEl.createEl('div');
-        descriptionEl.createEl("p").append(
-            "Switch between primary, additional, or all checkbox states. Custom icons are provided by compatible themes, e.g. ",
-            fragment.createEl('a', {
-				href: 'https://github.com/colineckert/obsidian-things',
-				text: 'Things',
-			}),
-        );
-
-        ///primaryStatesDescEl
-        const primaryStatesDescEl = descriptionEl.createEl('div', {
-			cls: 'pattern-defaults',
-		});
-		primaryStatesDescEl.createEl('h3', { text: `Primary states` });
-
-        const descriptionStatesEl = primaryStatesDescEl.createEl('ul');
-		descriptionStatesEl.createEl("li").append('empty: "- [ ] " ');
-		descriptionStatesEl.createEl("li").append('partial: "- [/] " ');
-		descriptionStatesEl.createEl("li").append('checked: "- [x] " ');
-
-        ///additionalStatesDescEl
-        const additionalStatesDescEl = descriptionEl.createEl('div', {
-			cls: 'pattern-defaults',
-		});
-		additionalStatesDescEl.createEl('h3', { text: `Additional states` });
-        additionalStatesDescEl.createEl("p").append(
-            fragment.createEl('a', {
-				href: 'https://github.com/colineckert/obsidian-things/blob/main/assets/checkbox-styles.png',
-				text: 'Quick reference',
-			}),
-        );
-
+        const description = containerEl.createDiv();
+        description.createEl("p", {text: "Switch between primary, additional, or all checkbox states. Custom icons are provided by compatible themes."});
+        description.createEl("a", {href: "https://github.com/colineckert/obsidian-things", text: "Things theme"});
+        new Setting(containerEl).setName("Primary states").setHeading().setDesc("Unchecked [ ], partial [/], checked [x].");
+        new Setting(containerEl).setName("Additional states").setHeading().setDesc("Use the arrows to change cycling order. Optional colors override the checkbox background in compatible themes.");
         new Setting(containerEl)
             .setName("Checkbox click behavior")
             .setDesc("Cycle states when clicking checkboxes in the editor. Reading view retains native behavior.")
@@ -119,6 +98,23 @@ export class SettingTab extends PluginSettingTab {
                         await this.plugin.saveSettings();
                     })
                 )
+                .addColorPicker(picker => picker.setValue(state.color || "#808080").onChange(async value => {
+                    state.color = value;
+                    await this.plugin.saveSettings();
+                }))
+                .addButton(button => button.setButtonText("Reset color").onClick(async () => {
+                    delete state.color;
+                    await this.plugin.saveSettings();
+                    this.display();
+                }))
+                .addButton(button => button.setButtonText("↑").setTooltip("Move up").setDisabled(idx === 0).onClick(async () => {
+                    await this.moveState(idx, -1);
+                    this.display();
+                }))
+                .addButton(button => button.setButtonText("↓").setTooltip("Move down").setDisabled(idx === this.plugin.settings.AdditionalStates.length - 1).onClick(async () => {
+                    await this.moveState(idx, 1);
+                    this.display();
+                }))
                 .addButton(button => button.setButtonText("Remove").onClick(async () => {
                     await this.removeState(idx);
                     this.display();

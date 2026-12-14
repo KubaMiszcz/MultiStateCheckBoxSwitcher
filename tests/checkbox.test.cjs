@@ -14,7 +14,7 @@ class PluginSettingTab {}
 async function plugin(saved) {
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync('main.js', 'utf8'), {
-    module, exports: module.exports, document: {},
+    module, exports: module.exports, document: {createElement:()=>({remove(){},textContent:""}),head:{appendChild(){}}},
     require: name => { if (name === 'obsidian') return { Plugin, PluginSettingTab, MarkdownView: class {} }; throw Error(name); }
   });
   const instance = new module.exports.default();
@@ -200,4 +200,26 @@ test('click cycles only mapped checkbox and leaves unrelated events untouched', 
   p.click(event);
   assert.equal(lines[1],'  - [!] clicked');assert.equal(lines[0],'- [ ] other');assert.equal(event.stopped,true);
   p.settings.ClickCycle='native';const native={...event,defaultPrevented:false,stopped:false};p.click(native);assert.equal(native.stopped,false);
+});
+
+test('reordering changes forward and reverse cycles and preserves colors', async () => {
+  const p = await plugin({AdditionalStates:[{value:'!',isEnabled:true,color:'#123456'},{value:'i',isEnabled:true}]});
+  await p.tab.moveState(0,1);
+  assert.equal(p.saved.AdditionalStates[1].value,'!');
+  assert.equal(p.saved.AdditionalStates[1].color,'#123456');
+  await p.tab.moveState(0,-1);
+  const e = new Editor(['- [ ] task']);
+  p.commands['toggle-additional-states'](e);
+  assert.equal(e.lines[0],'- [i] task');
+  p.commands['toggle-additional-states-reverse'](e);
+  assert.equal(e.lines[0],'- [ ] task');
+});
+test('colors reject invalid CSS and generate escaped state selectors', async () => {
+  const p = await plugin({AdditionalStates:[{value:'"',isEnabled:true,color:'#123456'},{value:'!',isEnabled:true,color:'red; }'}]});
+  assert.equal(p.settings.AdditionalStates[1].color,undefined);
+  assert.ok(p.colorStyle.textContent.includes('#123456'));
+  assert.ok(p.colorStyle.textContent.includes('\\22 '));
+  delete p.settings.AdditionalStates[0].color;
+  await p.saveSettings();
+  assert.equal(p.colorStyle,undefined);
 });

@@ -24,6 +24,12 @@ and multistate checkboxes (customizable) [Quick Reference](https://github.com/co
 - **Checkbox click behavior**: choose native toggle (default), additional states, or all states in the editor. Reading view retains native behavior.
 - Add or remove additional states in plugin settings. Existing settings and hotkeys are retained.
 
+## Installation and usage
+
+In Obsidian, open Settings → Community plugins → Browse, search for Multi State CheckBox Switcher, install and enable it. Assign commands in Settings → Hotkeys. Place the cursor on a task or select multiple lines, then invoke a toggle command.
+
+In plugin settings, use the up/down arrows to reorder additional states. Optional per-state colors override checkbox backgrounds in compatible themes; Reset color restores the theme default.
+
 ## Development
 
 Use Node.js 22, then run `npm ci` and `npm test` (includes type checking and production build).
