@@ -1,7 +1,7 @@
 {
 	"name": "multi-state-checkbox-switcher",
-	"version": "1.1.0",
-	"description": "This is a sample plugin for Obsidian (https://obsidian.md)",
+	"version": "1.2.0",
+	"description": "Cycle configurable Obsidian checkbox states.",
 	"main": "main.js",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
