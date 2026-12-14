@@ -5,7 +5,8 @@ const fs = require('node:fs');
 class Plugin {
   constructor() { this.commands = {}; }
   async loadData() { return this.saved; }
-  addSettingTab() {}
+  addSettingTab(tab) { this.tab = tab; }
+  async saveData(data) { this.saved = JSON.parse(JSON.stringify(data)); }
   addCommand(command) { this.commands[command.id] = command.editorCallback; }
 }
 class PluginSettingTab {}
@@ -99,4 +100,72 @@ test('issue #11: additional states preserve indentation', async () => {
   const p = await plugin(); const e = new Editor(['\t- [ ] child']);
   p.commands['toggle-additional-states'](e);
   assert.equal(e.lines[0],'\t- [!] child');
+});
+
+test('issue #8: primary command returns from any custom state', async () => {
+  const p = await plugin();
+  for (const state of ['?', '!', 'z']) {
+    const e = new Editor(['\t- ['+state+'] task']);
+    p.commands['toggle-three-state'](e);
+    assert.equal(e.lines[0], '\t- [ ] task');
+  }
+});
+test('issue #8: all states cycle in order without duplicates or disabled entries', async () => {
+  const p = await plugin({AdditionalStates:[
+    {value:'!',isEnabled:true},{value:'x',isEnabled:true},
+    {value:'?',isEnabled:false},{value:'!',isEnabled:true},
+    {value:'i',isEnabled:true},{value:' ',isEnabled:true}
+  ]});
+  const e = new Editor(['- [ ] task']);
+  for (const state of ['/', 'x', '!', 'i', ' ']) {
+    p.commands['toggle-all-states'](e);
+    assert.equal(e.lines[0], '- ['+state+'] task');
+  }
+});
+test('issue #8: overlapping custom settings do not block primary cycle', async () => {
+  const p = await plugin({AdditionalStates:[{value:' ',isEnabled:true},{value:'/',isEnabled:true}]});
+  const e = new Editor(['- [ ] task']);
+  for (const state of ['/', 'x', ' ']) {
+    p.commands['toggle-three-state'](e);
+    assert.equal(e.lines[0], '- ['+state+'] task');
+  }
+});
+test('issue #8: all states handles plain text and empty custom list', async () => {
+  const p = await plugin({AdditionalStates:[]});
+  const e = new Editor(['task']);
+  for (const state of [' ', '/', 'x', ' ']) {
+    p.commands['toggle-all-states'](e);
+    assert.equal(e.lines[0], '- ['+state+'] task');
+  }
+});
+test('issue #9: more than twelve custom states survive load and save', async () => {
+  const states = [...'abcdefghijklmnop'].map(value=>({value,isEnabled:true}));
+  const p = await plugin({AdditionalStates:states});
+  await p.saveSettings();
+  assert.equal(p.saved.AdditionalStates.length,16);
+  const e = new Editor(['- [ ] task']);
+  for (const state of [...'abcdefghijklmnop',' ']) {
+    p.commands['toggle-additional-states'](e);
+    assert.equal(e.lines[0], '- ['+state+'] task');
+  }
+});
+test('issue #9: add and remove states without changing existing entries', async () => {
+  const p = await plugin({AdditionalStates:[{value:'!',isEnabled:true}]});
+  for(let i=0;i<15;i++) await p.tab.addState();
+  assert.equal(p.settings.AdditionalStates.length,16);
+  assert.equal(p.settings.AdditionalStates[15].isEnabled,false);
+  await p.tab.removeState(1);
+  assert.equal(p.saved.AdditionalStates.length,15);
+  assert.equal(p.saved.AdditionalStates[0].value,'!');
+});
+test('additional cycling ignores duplicate states and retains configured primary entries', async () => {
+  const p = await plugin({AdditionalStates:[
+    {value:'!',isEnabled:false},{value:'!',isEnabled:true},
+    {value:'!',isEnabled:true},{value:'x',isEnabled:true},{value:'',isEnabled:false}
+  ]});
+  const e = new Editor(['- [ ] task']);
+  for (const state of ['!', 'x', ' ']) {
+    p.commands['toggle-additional-states'](e);
+    assert.equal(e.lines[0], '- ['+state+'] task');
+  }
 });
