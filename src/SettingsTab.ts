@@ -101,9 +101,8 @@ export class SettingTab extends PluginSettingTab {
                 .addColorPicker(picker => picker.setValue(state.color || "#808080").onChange(async value => {
                     state.color = value;
                     await this.plugin.saveSettings();
-                    this.display();
                 }))
-                .addButton(button => button.setButtonText("Reset color").setDisabled(!state.color).onClick(async () => {
+                .addButton(button => button.setButtonText("Reset color").onClick(async () => {
                     delete state.color;
                     await this.plugin.saveSettings();
                     this.display();
