@@ -5,6 +5,7 @@ const fs = require('node:fs');
 class Plugin {
   constructor() { this.commands = {}; }
   async loadData() { return this.saved; }
+  registerDomEvent(_doc, _name, handler) { this.click = handler; }
   addSettingTab(tab) { this.tab = tab; }
   async saveData(data) { this.saved = JSON.parse(JSON.stringify(data)); }
   addCommand(command) { this.commands[command.id] = command.editorCallback; }
@@ -13,8 +14,8 @@ class PluginSettingTab {}
 async function plugin(saved) {
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync('main.js', 'utf8'), {
-    module, exports: module.exports,
-    require: name => { if (name === 'obsidian') return { Plugin, PluginSettingTab }; throw Error(name); }
+    module, exports: module.exports, document: {},
+    require: name => { if (name === 'obsidian') return { Plugin, PluginSettingTab, MarkdownView: class {} }; throw Error(name); }
   });
   const instance = new module.exports.default();
   instance.saved = saved;
@@ -168,4 +169,35 @@ test('additional cycling ignores duplicate states and retains configured primary
     p.commands['toggle-additional-states'](e);
     assert.equal(e.lines[0], '- ['+state+'] task');
   }
+});
+
+test('reverse cycles wrap, skip disabled and duplicate states', async () => {
+  const p = await plugin({AdditionalStates:[{value:'!',isEnabled:true},{value:'?',isEnabled:false},{value:'!',isEnabled:true},{value:'i',isEnabled:true}]});
+  const e = new Editor(['- [ ] task']);
+  for (const state of ['i','!',' ']) {
+    p.commands['toggle-additional-states-reverse'](e);
+    assert.equal(e.lines[0], '- ['+state+'] task');
+  }
+  for (const state of ['i','!','x','/',' ']) {
+    p.commands['toggle-all-states-reverse'](e);
+    assert.equal(e.lines[0], '- ['+state+'] task');
+  }
+});
+test('click setting defaults to native and is persisted', async () => {
+  const p = await plugin();
+  assert.equal(p.settings.ClickCycle,'native');
+  p.settings.ClickCycle='additional';
+  await p.saveSettings();
+  assert.equal(p.saved.ClickCycle,'additional');
+});
+test('click cycles only mapped checkbox and leaves unrelated events untouched', async () => {
+  const p = await plugin({ClickCycle:'all',AdditionalStates:[{value:'!',isEnabled:true}]});
+  const lines=['- [ ] other','  - [x] clicked'];
+  const target={matches:s=>s==='input.task-list-item-checkbox'};
+  const editor={cm:{dom:{contains:t=>t===target},posAtDOM:()=>10},offsetToPos:()=>({line:1,ch:2}),getLine:n=>lines[n],replaceRange:(value,from,to)=>{lines[from.line]=lines[from.line].slice(0,from.ch)+value+lines[to.line].slice(to.ch);}};
+  p.app={workspace:{getActiveViewOfType:()=>({getMode:()=> 'source',containerEl:{contains:t=>t===target},editor})}};
+  const event={target,button:0,preventDefault(){this.defaultPrevented=true;},stopImmediatePropagation(){this.stopped=true;}};
+  p.click(event);
+  assert.equal(lines[1],'  - [!] clicked');assert.equal(lines[0],'- [ ] other');assert.equal(event.stopped,true);
+  p.settings.ClickCycle='native';const native={...event,defaultPrevented:false,stopped:false};p.click(native);assert.equal(native.stopped,false);
 });
