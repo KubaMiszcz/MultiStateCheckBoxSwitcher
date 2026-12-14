@@ -35,6 +35,17 @@ export class SettingTab extends PluginSettingTab {
         this.plugin = plugin;
     }
 
+    async addState(): Promise<void> {
+        this.plugin.settings.AdditionalStates.push({ value: "", isEnabled: false });
+        await this.plugin.saveSettings();
+    }
+
+    async removeState(index: number): Promise<void> {
+        if (index < 0 || index >= this.plugin.settings.AdditionalStates.length) return;
+        this.plugin.settings.AdditionalStates.splice(index, 1);
+        await this.plugin.saveSettings();
+    }
+
     display(): void {
         const { containerEl } = this;
 
@@ -44,7 +55,7 @@ export class SettingTab extends PluginSettingTab {
 
 		const descriptionEl = containerEl.createEl('div');
         descriptionEl.createEl("p").append(
-            "This plugin allows toggles 3 state intead of default two, it works nad looks perfectly when theme supports it eg. ",
+            "Switch between primary, additional, or all checkbox states. Custom icons are provided by compatible themes, e.g. ",
             fragment.createEl('a', {
 				href: 'https://github.com/colineckert/obsidian-things',
 				text: 'Things',
@@ -77,7 +88,7 @@ export class SettingTab extends PluginSettingTab {
         ///additionalStatesSettings
         this.plugin.settings.AdditionalStates.forEach((state, idx) => {
             new Setting(containerEl)
-                .setName("Additional state #" + idx)
+                .setName("Additional state #" + (idx + 1))
                 // .setDesc("value")
                 .addText((text) =>
                     text
@@ -93,7 +104,17 @@ export class SettingTab extends PluginSettingTab {
                         state.isEnabled = value;
                         await this.plugin.saveSettings();
                     })
-                );
+                )
+                .addButton(button => button.setButtonText("Remove").onClick(async () => {
+                    await this.removeState(idx);
+                    this.display();
+                }));
         });
+        new Setting(containerEl)
+            .setName("Add additional state")
+            .addButton(button => button.setButtonText("Add state").onClick(async () => {
+                await this.addState();
+                this.display();
+            }));
     }
 }
