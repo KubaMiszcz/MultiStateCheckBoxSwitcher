@@ -1,6 +1,8 @@
 name: Release
 on:
   push:
+    branches:
+      - master
     tags:
       - '[0-9]*'
 permissions:
@@ -19,11 +21,34 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Validate release version
-        run: |
-          node -e 'const m=require("./manifest.json"), p=require("./package.json"), l=require("./package-lock.json"), v=require("./versions.json"); if (!/^\d+\.\d+\.\d+$/.test(process.env.GITHUB_REF_NAME) || m.version!==process.env.GITHUB_REF_NAME || p.version!==m.version || l.version!==m.version || v[m.version]!==m.minAppVersion) throw Error("Version mismatch")'
-      - run: npm ci
-      - run: npm test
-      - name: Publish release
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          VERSION=$(node -p 'require("./manifest.json").version')
+          if [ "$GITHUB_REF_TYPE" = branch ] && [ "$VERSION" != 1.1.0 ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node -e 'const m=require("./manifest.json"), p=require("./package.json"), l=require("./package-lock.json"), v=require("./versions.json"); if (!/^\d+\.\d+\.\d+$/.test(m.version) || (process.env.GITHUB_REF_TYPE==="tag" && m.version!==process.env.GITHUB_REF_NAME) || p.version!==m.version || l.version!==m.version || v[m.version]!==m.minAppVersion) throw Error("Version mismatch")'
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.version.outputs.publish == 'true'
+        run: npm ci
+      - if: steps.version.outputs.publish == 'true'
+        run: npm test
+      - name: Publish release
+        if: steps.version.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            gh release create "$VERSION" main.js manifest.json styles.css --verify-tag --title "$VERSION" --generate-notes
+          else
+            gh release create "$VERSION" main.js manifest.json styles.css --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+          fi
