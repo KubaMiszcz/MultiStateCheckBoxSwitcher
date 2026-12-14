@@ -1,0 +1,29 @@
+name: Release
+on:
+  push:
+    tags:
+      - '[0-9]*'
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Validate release version
+        run: |
+          node -e 'const m=require("./manifest.json"), p=require("./package.json"), l=require("./package-lock.json"), v=require("./versions.json"); if (!/^\d+\.\d+\.\d+$/.test(process.env.GITHUB_REF_NAME) || m.version!==process.env.GITHUB_REF_NAME || p.version!==m.version || l.version!==m.version || v[m.version]!==m.minAppVersion) throw Error("Version mismatch")'
+      - run: npm ci
+      - run: npm test
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
