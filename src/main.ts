@@ -14,16 +14,21 @@ export default class MultiStateCheckBoxSwitcherPlugin extends Plugin {
         this.addCommand({
             id: "toggle-three-state",
             name: "Toggle 3-state checkbox",
-            editorCallback: (editor) => this.toggle(editor, false),
+            editorCallback: (editor) => this.toggle(editor, "primary"),
         });
         this.addCommand({
             id: "toggle-additional-states",
             name: "Toggle Additional states",
-            editorCallback: (editor) => this.toggle(editor, true),
+            editorCallback: (editor) => this.toggle(editor, "additional"),
+        });
+        this.addCommand({
+            id: "toggle-all-states",
+            name: "Toggle All states",
+            editorCallback: (editor) => this.toggle(editor, "all"),
         });
     }
 
-    private toggle(editor: Editor, additional: boolean) {
+    private toggle(editor: Editor, mode: "primary" | "additional" | "all") {
         const anchor = editor.getCursor("anchor");
         const head = editor.getCursor("head");
         const from = editor.getCursor("from");
@@ -35,21 +40,17 @@ export default class MultiStateCheckBoxSwitcherPlugin extends Plugin {
             let next = line;
             if (match) {
                 const state = match[2];
-                let value: string;
-                if (additional) {
-                    const states = this.settings.AdditionalStates;
-                    const idx = states.findIndex(s => s.value === state);
-                    const nextState = states.slice(idx + 1).find(s => s.isEnabled);
-                    value = nextState ? nextState.value : " ";
-                } else {
-                    if (this.settings.AdditionalStates.some(s => s.value === state)) continue;
-                    const idx = primary.indexOf(state);
-                    if (idx === -1) continue;
-                    value = primary[(idx + 1) % primary.length];
-                }
+                const additional = this.settings.AdditionalStates.filter(s => s.isEnabled && s.value.length === 1 && s.value !== " ").map(s => s.value);
+                const states = mode === "primary" ? primary :
+                    mode === "all" ? Array.from(new Set([...primary, ...additional])) :
+                    [" ", ...Array.from(new Set(additional))];
+                const idx = states.indexOf(state);
+                const value = idx === -1
+                    ? (mode === "additional" ? (states[1] ?? " ") : " ")
+                    : states[(idx + 1) % states.length];
                 const offset = match[1].length;
                 next = line.slice(0, offset) + value + line.slice(offset + 1);
-            } else if (!additional) {
+            } else if (mode !== "additional") {
                 const indent = /^[ \t]*/.exec(line)![0].length;
                 next = line.slice(0, indent) + "- [ ] " + line.slice(indent);
                 insertions.set(lineNo, indent);
@@ -71,7 +72,9 @@ export default class MultiStateCheckBoxSwitcherPlugin extends Plugin {
     }
 
     async loadSettings() {
-        this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+        const saved = await this.loadData();
+        const states = Array.isArray(saved?.AdditionalStates) ? saved.AdditionalStates : DEFAULT_SETTINGS.AdditionalStates;
+        this.settings = { AdditionalStates: states.map((s: { value: string; isEnabled: boolean }) => ({ ...s })) };
     }
 
     async saveSettings() {
