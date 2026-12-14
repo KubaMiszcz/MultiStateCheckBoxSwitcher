@@ -26,7 +26,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(node -p 'require("./manifest.json").version')
-          if [ "$GITHUB_REF_TYPE" = branch ] && [ "$VERSION" != 1.1.0 ]; then
+          if [ "$GITHUB_REF_TYPE" = branch ] && [ "$VERSION" != 1.2.0 ]; then
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
