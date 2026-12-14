@@ -20,6 +20,8 @@ and multistate checkboxes (customizable) [Quick Reference](https://github.com/co
 - **Toggle 3-state checkbox**: cycles unchecked, partial and checked; custom states return to unchecked.
 - **Toggle Additional states**: cycles enabled additional states and unchecked.
 - **Toggle All states**: cycles primary and enabled additional states without duplicates.
+- **Toggle Additional states (reverse)** and **Toggle All states (reverse)**: cycle backwards through the same enabled states.
+- **Checkbox click behavior**: choose native toggle (default), additional states, or all states in the editor. Reading view retains native behavior.
 - Add or remove additional states in plugin settings. Existing settings and hotkeys are retained.
 
 ## Development
@@ -27,5 +29,5 @@ and multistate checkboxes (customizable) [Quick Reference](https://github.com/co
 Use Node.js 22, then run `npm ci` and `npm test` (includes type checking and production build).
 CI runs on pushes and pull requests. To publish, update the version in the manifest, package metadata and versions.json, merge the tested changes, then push a matching version tag (without a v prefix).
 
-## TODO:
-- [ ] add switching reverse
+## Roadmap
+- Optional theme-independent checkbox icons: see [issue #13](https://github.com/KubaMiszcz/MultiStateCheckBoxSwitcher/issues/13).
