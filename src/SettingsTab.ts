@@ -8,9 +8,11 @@ export interface IStateItem {
 
 export interface MultiStateCheckBoxSwitcherSettings {
     AdditionalStates: IStateItem[];
+    ClickCycle: "native" | "additional" | "all";
 }
 
 export const DEFAULT_SETTINGS: MultiStateCheckBoxSwitcherSettings = {
+    ClickCycle: "native",
     AdditionalStates: [
         { value: '!', isEnabled: true },
         { value: '?', isEnabled: true },
@@ -85,6 +87,18 @@ export class SettingTab extends PluginSettingTab {
 			}),
         );
 
+        new Setting(containerEl)
+            .setName("Checkbox click behavior")
+            .setDesc("Cycle states when clicking checkboxes in the editor. Reading view retains native behavior.")
+            .addDropdown(dropdown => dropdown
+                .addOption("native", "Native toggle")
+                .addOption("additional", "Cycle additional states")
+                .addOption("all", "Cycle all states")
+                .setValue(this.plugin.settings.ClickCycle)
+                .onChange(async value => {
+                    this.plugin.settings.ClickCycle = value === "additional" || value === "all" ? value : "native";
+                    await this.plugin.saveSettings();
+                }));
         ///additionalStatesSettings
         this.plugin.settings.AdditionalStates.forEach((state, idx) => {
             new Setting(containerEl)
