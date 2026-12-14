@@ -1,0 +1,62 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+class Plugin {
+  constructor() { this.commands = {}; }
+  async loadData() { return this.saved; }
+  addSettingTab() {}
+  addCommand(command) { this.commands[command.id] = command.editorCallback; }
+}
+class PluginSettingTab {}
+async function plugin(saved) {
+  const module = { exports: {} };
+  vm.runInNewContext(fs.readFileSync('main.js', 'utf8'), {
+    module, exports: module.exports,
+    require: name => { if (name === 'obsidian') return { Plugin, PluginSettingTab }; throw Error(name); }
+  });
+  const instance = new module.exports.default();
+  instance.saved = saved;
+  await instance.onload();
+  return instance;
+}
+class Editor {
+  constructor(lines, anchor = {line:0,ch:0}, head = anchor) {
+    this.lines = [...lines]; this.anchor = {...anchor}; this.head = {...head};
+  }
+  getCursor(which) {
+    const a = this.anchor, h = this.head;
+    const forward = a.line < h.line || (a.line === h.line && a.ch <= h.ch);
+    return {...(which === 'anchor' ? a : which === 'from' ? (forward ? a : h) : which === 'to' ? (forward ? h : a) : h)};
+  }
+  getLine(n) { return this.lines[n]; }
+  setLine(n, value) { this.lines[n] = value; }
+  setCursor(pos) { this.setSelection(pos, pos); }
+  setSelection(a, h = a) { this.anchor = {...a}; this.head = {...h}; }
+  somethingSelected() { return this.anchor.line !== this.head.line || this.anchor.ch !== this.head.ch; }
+}
+test('primary states cycle in original order', async () => {
+  const p = await plugin(); const e = new Editor(['- [ ] task']);
+  for (const state of ['/', 'x', ' ']) {
+    p.commands['toggle-three-state'](e);
+    assert.equal(e.lines[0], '- ['+state+'] task');
+  }
+});
+test('additional states skip disabled entries and wrap to unchecked', async () => {
+  const p = await plugin({AdditionalStates:[{value:'!',isEnabled:true},{value:'?',isEnabled:false},{value:'i',isEnabled:true}]});
+  const e = new Editor(['- [ ] task']);
+  for (const state of ['!', 'i', ' ']) {
+    p.commands['toggle-additional-states'](e);
+    assert.equal(e.lines[0], '- ['+state+'] task');
+  }
+});
+test('primary command handles multiline selection', async () => {
+  const p = await plugin(); const e = new Editor(['- [ ] first','- [/] second'],{line:0,ch:0},{line:1,ch:12});
+  p.commands['toggle-three-state'](e);
+  assert.deepEqual(e.lines,['- [/] first','- [x] second']);
+});
+test('additional command leaves plain text unchanged', async () => {
+  const p = await plugin(); const e = new Editor(['plain text']);
+  p.commands['toggle-additional-states'](e);
+  assert.equal(e.lines[0],'plain text');
+});
