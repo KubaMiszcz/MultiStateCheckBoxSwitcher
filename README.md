@@ -33,7 +33,7 @@ In plugin settings, use the up/down arrows to reorder additional states. Optiona
 ## Development
 
 Use Node.js 22, then run `npm ci` and `npm test` (includes type checking and production build).
-CI runs on pushes and pull requests. To publish, update the version in the manifest, package metadata and versions.json, merge the tested changes, then push a matching version tag (without a v prefix).
+CI runs on pushes and pull requests. To publish, update the version in the manifest, package metadata and versions.json, merge the tested changes, then push a matching version tag (without a v prefix). The release workflow tests and builds the assets directly from source and publishes GitHub provenance attestations.
 
-## Roadmap
-- Optional theme-independent checkbox icons: see [issue #13](https://github.com/KubaMiszcz/MultiStateCheckBoxSwitcher/issues/13).
+## Feedback
+Report bugs and feature requests through GitHub Issues.

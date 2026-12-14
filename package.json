@@ -1,6 +1,6 @@
 {
 	"name": "multi-state-checkbox-switcher",
-	"version": "1.3.0",
+	"version": "1.3.1",
 	"description": "Cycle configurable Obsidian checkbox states.",
 	"main": "main.js",
 	"scripts": {
@@ -14,10 +14,8 @@
 	"license": "MIT",
 	"devDependencies": {
 		"@types/node": "^16.11.6",
-		"@typescript-eslint/eslint-plugin": "5.29.0",
-		"@typescript-eslint/parser": "5.29.0",
 		"esbuild": "0.17.3",
-		"obsidian": "latest",
+		"obsidian": "1.4.11",
 		"tslib": "2.4.0",
 		"typescript": "4.7.4"
 	}
