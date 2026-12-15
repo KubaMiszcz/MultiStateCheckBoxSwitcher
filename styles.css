@@ -1,12 +1,9 @@
-/*
-
-This CSS file will be included with your plugin, and
-available in the app when your plugin is enabled.
-
-If your plugin does not need CSS, delete this file.
-
-*/
-
-.settings-text{
+.settings-text {
     width: 2em;
+}
+
+.markdown-preview-view input.task-list-item-checkbox.mscs-custom-color,
+.markdown-source-view input.task-list-item-checkbox.mscs-custom-color {
+    background-color: var(--mscs-checkbox-color) !important;
+    border-color: var(--mscs-checkbox-color) !important;
 }

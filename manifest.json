@@ -1,7 +1,7 @@
 {
 	"id": "multi-state-checkbox-switcher",
 	"name": "Multi State CheckBox Switcher",
-	"version": "1.3.1",
+	"version": "1.3.2",
 	"minAppVersion": "0.15.0",
 	"description": "Cycle through configurable checkbox states using hotkeys or optional clicks. Supports forward and reverse switching, nested tasks and multiline selections.",
 	"author": "KubaMiszcz",

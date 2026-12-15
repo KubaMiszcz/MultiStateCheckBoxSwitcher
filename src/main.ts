@@ -7,7 +7,8 @@ const primary = [" ", "/", "x"];
 
 export default class MultiStateCheckBoxSwitcherPlugin extends Plugin {
     settings: MultiStateCheckBoxSwitcherSettings;
-    private colorStyle?: HTMLStyleElement;
+    private colored = new Set<HTMLElement>();
+    private colorObserver?: MutationObserver;
 
     async onload() {
         await this.loadSettings();
@@ -43,20 +44,45 @@ export default class MultiStateCheckBoxSwitcherPlugin extends Plugin {
     }
 
     onunload() {
-        this.colorStyle?.remove();
+        this.colorObserver?.disconnect();
+        this.colorObserver = undefined;
+        for (const el of this.colored) this.clearColor(el);
+        this.colored.clear();
+    }
+
+    private clearColor(el: HTMLElement) {
+        el.classList.remove("mscs-custom-color");
+        el.style.removeProperty("--mscs-checkbox-color");
     }
 
     private refreshColors() {
-        const css = this.settings.AdditionalStates.filter(s => s.isEnabled && s.value.length === 1 && s.value !== " " && /^#[0-9a-f]{6}$/i.test(s.color || "")).map(s => {
-            const escaped = "\\" + s.value.charCodeAt(0).toString(16) + " ";
-            return `.markdown-preview-view li.task-list-item[data-task="${escaped}"] > input.task-list-item-checkbox, .markdown-source-view .HyperMD-task-line[data-task="${escaped}"] input.task-list-item-checkbox { background-color: ${s.color} !important; border-color: ${s.color} !important; }`;
-        }).join("\n");
-        if (!css) { this.colorStyle?.remove(); this.colorStyle = undefined; return; }
-        if (!this.colorStyle) {
-            this.colorStyle = document.createElement("style");
-            document.head.appendChild(this.colorStyle);
+        const colors = new Map<string, string>();
+        for (const s of this.settings.AdditionalStates) {
+            if (s.isEnabled && s.value.length === 1 && s.value !== " " && s.color && /^#[0-9a-f]{6}$/i.test(s.color)) colors.set(s.value, s.color);
         }
-        this.colorStyle.textContent = css;
+        if (!colors.size) {
+            this.colorObserver?.disconnect();
+            this.colorObserver = undefined;
+            for (const el of this.colored) this.clearColor(el);
+            this.colored.clear();
+            return;
+        }
+        if (!this.colorObserver) {
+            this.colorObserver = new MutationObserver(() => this.refreshColors());
+            this.colorObserver.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["data-task"]});
+        }
+        const current = new Set<HTMLElement>();
+        const selector = ".markdown-preview-view li.task-list-item[data-task] > input.task-list-item-checkbox, .markdown-source-view .HyperMD-task-line[data-task] input.task-list-item-checkbox";
+        document.querySelectorAll<HTMLElement>(selector).forEach(el => {
+            const state = el.closest("[data-task]")?.getAttribute("data-task");
+            const color = colors.get(state || "");
+            if (!color) return;
+            current.add(el);
+            el.style.setProperty("--mscs-checkbox-color", color);
+            el.classList.add("mscs-custom-color");
+        });
+        for (const el of this.colored) if (!current.has(el)) this.clearColor(el);
+        this.colored = current;
     }
 
     private nextState(state: string, mode: Mode, direction = 1): string {
