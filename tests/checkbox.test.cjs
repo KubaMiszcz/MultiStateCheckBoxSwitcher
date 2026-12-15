@@ -13,12 +13,18 @@ class Plugin {
 class PluginSettingTab {}
 async function plugin(saved) {
   const module = { exports: {} };
+  const elements = [];
+  let observer;
+  class MutationObserver { constructor(callback) { this.callback=callback; observer=this; } observe() {this.active=true;} disconnect(){this.active=false;} }
+  const doc = {body:{},querySelectorAll:()=>elements};
   vm.runInNewContext(fs.readFileSync('main.js', 'utf8'), {
-    module, exports: module.exports, document: {createElement:()=>({remove(){},textContent:""}),head:{appendChild(){}}},
+    module, exports: module.exports, document: doc, MutationObserver,
     require: name => { if (name === 'obsidian') return { Plugin, PluginSettingTab, MarkdownView: class {} }; throw Error(name); }
   });
   const instance = new module.exports.default();
   instance.saved = saved;
+  instance.elements = elements;
+  instance.mutate = () => { if(observer?.active) observer.callback(); };
   await instance.onload();
   return instance;
 }
@@ -214,12 +220,44 @@ test('reordering changes forward and reverse cycles and preserves colors', async
   p.commands['toggle-additional-states-reverse'](e);
   assert.equal(e.lines[0],'- [ ] task');
 });
-test('colors reject invalid CSS and generate escaped state selectors', async () => {
+function checkboxElement(state) {
+  const values = new Map(), classes = new Set();
+  return {state,values,classes,closest(){return {getAttribute:()=>this.state};},
+    style:{setProperty:(k,v)=>values.set(k,v),removeProperty:k=>values.delete(k)},
+    classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}};
+}
+test('colors use static CSS variables, validate values and follow rendered states', async () => {
   const p = await plugin({AdditionalStates:[{value:'"',isEnabled:true,color:'#123456'},{value:'!',isEnabled:true,color:'red; }'}]});
   assert.equal(p.settings.AdditionalStates[1].color,undefined);
-  assert.ok(p.colorStyle.textContent.includes('#123456'));
-  assert.ok(p.colorStyle.textContent.includes('\\22 '));
+  const el=checkboxElement('"');
+  p.elements.push(el);
+  p.mutate();
+  assert.equal(el.values.get('--mscs-checkbox-color'),'#123456');
+  assert.equal(el.classes.has('mscs-custom-color'),true);
+  el.state='!';
+  p.mutate();
+  assert.equal(el.values.size,0);
+  assert.equal(el.classes.size,0);
+  el.state='"';
+  p.mutate();
   delete p.settings.AdditionalStates[0].color;
   await p.saveSettings();
-  assert.equal(p.colorStyle,undefined);
+  assert.equal(el.values.size,0);
+  assert.equal(el.classes.size,0);
+});
+test('unload removes color overrides and stops observing', async () => {
+  const p=await plugin({AdditionalStates:[{value:'!',isEnabled:true,color:'#abcdef'}]});
+  const el=checkboxElement('!');
+  p.elements.push(el);
+  p.mutate();
+  assert.equal(el.values.size,1);
+  p.onunload();
+  assert.equal(el.values.size,0);
+  p.mutate();
+  assert.equal(el.values.size,0);
+});
+test('no dynamically injected stylesheet in runtime source',()=>{
+  const source=fs.readFileSync('src/main.ts','utf8');
+  assert.doesNotMatch(source,/create(?:Element|El)\s*\(\s*["']style["']/);
+  assert.match(fs.readFileSync('styles.css','utf8'),/var\(--mscs-checkbox-color\)/);
 });
